@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>德州扑克胜率计算器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #fff;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 2.5rem;
+            margin-bottom: 30px;
+            text-shadow: 0 0 20px rgba(0, 200, 255, 0.5);
+        }
+
+        h1 span {
+            color: #00d4ff;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 20px;
+        }
+
+        .left-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .card-section {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .section-title {
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            color: #00d4ff;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .cards-display {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            min-height: 100px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            margin-bottom: 15px;
+        }
+
+        .card-slot {
+            width: 70px;
+            height: 100px;
+            border: 2px dashed rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+        }
+
+        .card-slot:hover {
+            border-color: #00d4ff;
+            background: rgba(0, 212, 255, 0.1);
+        }
+
+        .card-slot.filled {
+            border-style: solid;
+            border-color: #00d4ff;
+        }
+
+        .card-slot .card {
+            width: 100%;
+            height: 100%;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            font-weight: bold;
+            position: relative;
+        }
+
+        .card.red {
+            color: #ff4757;
+            background: linear-gradient(145deg, #fff 0%, #ffeaa7 100%);
+        }
+
+        .card.black {
+            color: #2d3436;
+            background: linear-gradient(145deg, #fff 0%, #dfe6e9 100%);
+        }
+
+        .card .suit {
+            font-size: 1.5rem;
+        }
+
+        .card .rank {
+            font-size: 1.6rem;
+        }
+
+        .card .suit-bottom {
+            position: absolute;
+            bottom: 5px;
+            font-size: 0.8rem;
+        }
+
+        .card .rank-bottom {
+            position: absolute;
+            top: 5px;
+            font-size: 0.8rem;
+        }
+
+        .clear-btn {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #ff4757;
+            border: none;
+            color: white;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+
+        .card-slot.filled .clear-btn {
+            display: flex;
+        }
+
+        /* 牌面选择器 */
+        .card-selector {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #1a1a2e;
+            border-radius: 16px;
+            padding: 20px;
+            z-index: 1000;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            border: 2px solid #00d4ff;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .card-selector.active {
+            display: block;
+        }
+
+        .selector-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 999;
+        }
+
+        .selector-overlay.active {
+            display: block;
+        }
+
+        .selector-title {
+            text-align: center;
+            margin-bottom: 15px;
+            color: #00d4ff;
+        }
+
+        .rank-grid {
+            display: grid;
+            grid-template-columns: repeat(13, 1fr);
+            gap: 5px;
+            margin-bottom: 15px;
+        }
+
+        .rank-btn {
+            padding: 10px 5px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+
+        .rank-btn.black {
+            background: linear-gradient(145deg, #fff, #dfe6e9);
+            color: #2d3436;
+        }
+
+        .rank-btn.red {
+            background: linear-gradient(145deg, #fff, #ffeaa7);
+            color: #ff4757;
+        }
+
+        .rank-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 15px rgba(0, 212, 255, 0.4);
+        }
+
+        .rank-btn.selected {
+            box-shadow: 0 0 0 3px #00d4ff;
+        }
+
+        /* 右侧面板 */
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .win-rate-display {
+            background: linear-gradient(145deg, #00d4ff, #0099cc);
+            border-radius: 20px;
+            padding: 30px;
+            text-align: center;
+            box-shadow: 0 10px 40px rgba(0, 212, 255, 0.3);
+        }
+
+        .win-rate-value {
+            font-size: 4rem;
+            font-weight: bold;
+            text-shadow: 0 0 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .win-rate-label {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            margin-top: 10px;
+        }
+
+        .win-rate-detail {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .win-rate-item {
+            text-align: center;
+        }
+
+        .win-rate-item .value {
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+
+        .win-rate-item .label {
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+
+        /* 排除手牌 */
+        .excluded-cards {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            min-height: 50px;
+            padding: 10px;
+            background: rgba(255, 71, 87, 0.2);
+            border-radius: 10px;
+            border: 1px solid rgba(255, 71, 87, 0.5);
+        }
+
+        .excluded-card {
+            width: 40px;
+            height: 55px;
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+            position: relative;
+        }
+
+        .excluded-card:hover {
+            transform: scale(1.1);
+        }
+
+        .excluded-card:hover::after {
+            content: '×';
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            width: 16px;
+            height: 16px;
+            background: #ff4757;
+            border-radius: 50%;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .excluded-card.red {
+            background: linear-gradient(145deg, #fff, #ffeaa7);
+            color: #ff4757;
+        }
+
+        .excluded-card.black {
+            background: linear-gradient(145deg, #fff, #dfe6e9);
+            color: #2d3436;
+        }
+
+        .add-excluded-btn {
+            width: 40px;
+            height: 55px;
+            border: 2px dashed rgba(255, 71, 87, 0.5);
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: rgba(255, 71, 87, 0.5);
+            font-size: 1.5rem;
+            transition: all 0.2s;
+        }
+
+        .add-excluded-btn:hover {
+            border-color: #ff4757;
+            color: #ff4757;
+            background: rgba(255, 71, 87, 0.1);
+        }
+
+        /* 手牌范围 */
+        .range-section {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 15px;
+        }
+
+        .range-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .range-label {
+            width: 80px;
+            font-size: 0.9rem;
+        }
+
+        .range-input {
+            flex: 1;
+            padding: 8px 12px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 8px;
+            background: rgba(0, 0, 0, 0.3);
+            color: #fff;
+            font-size: 0.9rem;
+        }
+
+        .range-input::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        /* 按钮 */
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(145deg, #00d4ff, #0099cc);
+            color: white;
+            box-shadow: 0 4px 15px rgba(0, 212, 255, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 212, 255, 0.4);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        /* 计算状态 */
+        .calculating {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top-color: #00d4ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* 牌型说明 */
+        .hand-types {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            font-size: 0.85rem;
+        }
+
+        .hand-type {
+            padding: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .hand-type .name {
+            color: #ffd700;
+        }
+
+        /* 响应式 */
+        @media (max-width: 900px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+
+            .card-slot {
+                width: 60px;
+                height: 85px;
+            }
+        }
+
+        /* 手牌快捷输入 */
+        .quick-input {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+
+        .quick-input input {
+            flex: 1;
+            min-width: 150px;
+            padding: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 8px;
+            background: rgba(0, 0, 0, 0.3);
+            color: #fff;
+            font-size: 0.9rem;
+        }
+
+        .quick-input input::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🃏 德州扑克 <span>胜率计算器</span></h1>
+
+        <div class="main-content">
+            <div class="left-panel">
+                <!-- 公共牌 -->
+                <div class="card-section">
+                    <div class="section-title">
+                        <span>🎴</span> 公共牌
+                    </div>
+                    <div class="cards-display" id="communityCards">
+                        <div class="card-slot" data-type="community" data-index="0">点击选择</div>
+                        <div class="card-slot" data-type="community" data-index="1">点击选择</div>
+                        <div class="card-slot" data-type="community" data-index="2">点击选择</div>
+                        <div class="card-slot" data-type="community" data-index="3">点击选择</div>
+                        <div class="card-slot" data-type="community" data-index="4">点击选择</div>
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-secondary" onclick="clearCards('community')">清空公共牌</button>
+                    </div>
+                </div>
+
+                <!-- 自己的手牌 -->
+                <div class="card-section">
+                    <div class="section-title">
+                        <span>🎯</span> 我的手牌
+                    </div>
+                    <div class="cards-display" id="heroCards">
+                        <div class="card-slot" data-type="hero" data-index="0">点击选择</div>
+                        <div class="card-slot" data-type="hero" data-index="1">点击选择</div>
+                    </div>
+                    <div class="quick-input">
+                        <input type="text" id="heroQuickInput" placeholder="快速输入，如: Aα Kβ">
+                        <button class="btn btn-secondary" onclick="quickInput('hero')">确认</button>
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-secondary" onclick="clearCards('hero')">清空</button>
+                    </div>
+                </div>
+
+                <!-- 对手范围 -->
+                <div class="card-section">
+                    <div class="section-title">
+                        <span>👥</span> 对手可能的手牌范围
+                    </div>
+                    <div class="range-section">
+                        <div class="range-row">
+                            <span class="range-label">手牌范围:</span>
+                            <input type="text" class="range-input" id="opponentRange" placeholder="如: 22+, A2s+, KQs, T9s" value="22+, A2s+, KQs">
+                        </div>
+                        <div style="font-size: 0.8rem; color: #888; margin-top: 5px;">
+                            格式说明: 22+ = 所有对子, A2s+ = A2同花及以上, KQo = KQ不同花
+                        </div>
+                    </div>
+                    <div class="hand-types" style="margin-top: 15px;">
+                        <div class="hand-type"><span class="name">22+</span><span>所有对子</span></div>
+                        <div class="hand-type"><span class="name">ATs+</span><span>AT同花及以上</span></div>
+                        <div class="hand-type"><span class="name">AKo</span><span>AK不同花</span></div>
+                        <div class="hand-type"><span class="name">T9s+</span><span>T9同花及以上</span></div>
+                    </div>
+                </div>
+
+                <!-- 排除手牌 -->
+                <div class="card-section">
+                    <div class="section-title">
+                        <span>🚫</span> 排除的手牌（对手不可能有）
+                    </div>
+                    <div class="excluded-cards" id="excludedCards">
+                        <div class="add-excluded-btn" onclick="openSelector('exclude')">+</div>
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-secondary" onclick="clearCards('excluded')">清空排除</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="right-panel">
+                <!-- 胜率显示 -->
+                <div class="win-rate-display">
+                    <div class="win-rate-value" id="winRate">--</div>
+                    <div class="win-rate-label">我的胜率</div>
+                    <div class="win-rate-detail">
+                        <div class="win-rate-item">
+                            <div class="value" id="tieRate">--</div>
+                            <div class="label">平局</div>
+                        </div>
+                        <div class="win-rate-item">
+                            <div class="value" id="loseRate">--</div>
+                            <div class="label">落后</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 计算按钮 -->
+                <button class="btn btn-primary" style="width: 100%;" onclick="calculateWinRate()">
+                    ⚡ 计算胜率
+                </button>
+
+                <!-- 牌型对照 -->
+                <div class="card-section">
+                    <div class="section-title">
+                        <span>📊</span> 牌型大小
+                    </div>
+                    <div class="hand-types">
+                        <div class="hand-type"><span class="name">9.同花顺</span><span>0.03%</span></div>
+                        <div class="hand-type"><span class="name">8.四条</span><span>0.24%</span></div>
+                        <div class="hand-type"><span class="name">7.葫芦</span><span>1.1%</span></div>
+                        <div class="hand-type"><span class="name">6.同花</span><span>3.3%</span></div>
+                        <div class="hand-type"><span class="name">5.顺子</span><span>4.6%</span></div>
+                        <div class="hand-type"><span class="name">4.三条</span><span>4.8%</span></div>
+                        <div class="hand-type"><span class="name">3.两对</span><span>23%</span></div>
+                        <div class="hand-type"><span class="name">2.对子</span><span>43%</span></div>
+                        <div class="hand-type"><span class="name">1.高牌</span><span>17%</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 选牌遮罩 -->
+    <div class="selector-overlay" onclick="closeSelector()"></div>
+
+    <!-- 选牌面板 -->
+    <div class="card-selector" id="cardSelector">
+        <div class="selector-title">选择牌面</div>
+        <div class="rank-grid" id="rankGrid"></div>
+        <div style="text-align: center; margin-top: 15px;">
+            <button class="btn btn-secondary" onclick="closeSelector()">取消</button>
+        </div>
+    </div>
+
+    <script>
+        // ==================== 牌组定义 ====================
+        const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+        const SUITS_CN = { '♠': 'α', '♥': 'β', '♦': 'δ', '♣': 'γ' };
+        const SUITS_REVERSE = { 'α': '♠', 'β': '♥', 'δ': '♦', 'γ': '♣' };
+        const RED_SUITS = ['♥', '♦'];
+
+        let currentSelection = { type: null, index: null };
+        let excludedCards = [];
+        let selectedCards = { hero: [], community: [] };
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            initCardSlots();
+            initRankSelector();
+        });
+
+        // 初始化卡槽点击事件
+        function initCardSlots() {
+            document.querySelectorAll('.card-slot').forEach(slot => {
+                slot.addEventListener('click', () => {
+                    if (!slot.classList.contains('filled')) {
+                        const type = slot.dataset.type;
+                        const index = parseInt(slot.dataset.index);
+                        openSelector(type, index);
+                    }
+                });
+            });
+        }
+
+        // 初始化选牌面板
+        function initRankSelector() {
+            const grid = document.getElementById('rankGrid');
+            grid.innerHTML = '';
+
+            RANKS.forEach(rank => {
+                const btn = document.createElement('button');
+                btn.className = 'rank-btn';
+                // 每个点数4种花色
+                btn.innerHTML = rank + '<br><span style="font-size:0.7em">♠♥♦♣</span>';
+                btn.style.gridColumn = 'span 1';
+
+                const suitIndex = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'].indexOf(rank);
+                btn.className += (suitIndex % 2 === 0) ? ' red' : ' black';
+
+                btn.onclick = () => selectRank(rank);
+                grid.appendChild(btn);
+            });
+        }
+
+        // 打开选牌面板
+        function openSelector(type, index) {
+            currentSelection = { type, index };
+            document.getElementById('cardSelector').classList.add('active');
+            document.querySelector('.selector-overlay').classList.add('active');
+        }
+
+        // 关闭选牌面板
+        function closeSelector() {
+            document.getElementById('cardSelector').classList.remove('active');
+            document.querySelector('.selector-overlay').classList.remove('active');
+        }
+
+        // 选择点数后，展示花色选择
+        function selectRank(rank) {
+            const selector = document.getElementById('cardSelector');
+            const suits = ['♠', '♥', '♦', '♣'];
+            const suitLabels = ['α (黑桃)', 'β (红桃)', 'δ (方片)', 'γ (梅花)'];
+
+            let html = `<div class="selector-title">选择花色 - ${rank}</div><div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">`;
+
+            suits.forEach((suit, i) => {
+                const isRed = RED_SUITS.includes(suit);
+                html += `
+                    <button class="rank-btn ${isRed ? 'red' : 'black'}"
+                            style="width:80px; padding:15px; font-size:1.2rem;"
+                            onclick="selectCard('${rank}', '${suit}')">
+                        ${rank}${SUITS_CN[suit]}<br>
+                        <span style="font-size:0.7em">${suitLabels[i]}</span>
+                    </button>
+                `;
+            });
+
+            html += '</div><div style="text-align:center; margin-top:15px;"><button class="btn btn-secondary" onclick="initRankSelector()">返回</button></div>';
+            selector.innerHTML = html;
+        }
+
+        // 选择卡牌
+        function selectCard(rank, suit) {
+            const card = { rank, suit };
+            const code = rank + SUITS_CN[suit];
+            const isRed = RED_SUITS.includes(suit);
+
+            if (currentSelection.type === 'exclude') {
+                addExcludedCard(card, code, isRed);
+            } else {
+                fillCardSlot(currentSelection.type, currentSelection.index, card, code, isRed);
+            }
+
+            closeSelector();
+            initRankSelector(); // 重置选择器
+        }
+
+        // 填充卡槽
+        function fillCardSlot(type, index, card, code, isRed) {
+            const slots = document.querySelectorAll(`[data-type="${type}"]`);
+            const slot = slots[index];
+
+            slot.classList.add('filled');
+            slot.innerHTML = `
+                <div class="card ${isRed ? 'red' : 'black'}">
+                    <span class="rank-bottom">${card.rank}</span>
+                    <span class="suit">${card.suit}</span>
+                    <span class="rank">${card.rank}</span>
+                </div>
+                <button class="clear-btn" onclick="clearSlot(event, '${type}', ${index})">×</button>
+            `;
+
+            // 存储选中的牌
+            if (type === 'hero') {
+                selectedCards.hero[index] = card;
+            } else if (type === 'community') {
+                selectedCards.community[index] = card;
+            }
+        }
+
+        // 清空卡槽
+        function clearSlot(event, type, index) {
+            event.stopPropagation();
+            const slots = document.querySelectorAll(`[data-type="${type}"]`);
+            const slot = slots[index];
+            slot.classList.remove('filled');
+            slot.innerHTML = '点击选择';
+
+            if (type === 'hero') {
+                selectedCards.hero[index] = null;
+            } else if (type === 'community') {
+                selectedCards.community[index] = null;
+            }
+        }
+
+        // 添加排除的牌
+        function addExcludedCard(card, code, isRed) {
+            if (excludedCards.some(c => c.rank === card.rank && c.suit === card.suit)) {
+                return; // 已存在
+            }
+
+            excludedCards.push(card);
+
+            const container = document.getElementById('excludedCards');
+            const addBtn = container.querySelector('.add-excluded-btn');
+
+            const cardEl = document.createElement('div');
+            cardEl.className = `excluded-card ${isRed ? 'red' : 'black'}`;
+            cardEl.innerHTML = `${card.rank}<span style="font-size:1rem">${card.suit}</span>`;
+            cardEl.onclick = () => removeExcludedCard(card, cardEl);
+            cardEl.dataset.rank = card.rank;
+            cardEl.dataset.suit = card.suit;
+
+            container.insertBefore(cardEl, addBtn);
+        }
+
+        // 移除排除的牌
+        function removeExcludedCard(card, element) {
+            excludedCards = excludedCards.filter(c => !(c.rank === card.rank && c.suit === card.suit));
+            element.remove();
+        }
+
+        // 清空某类卡牌
+        function clearCards(type) {
+            if (type === 'community') {
+                selectedCards.community = [];
+                document.querySelectorAll('[data-type="community"]').forEach(slot => {
+                    slot.classList.remove('filled');
+                    slot.innerHTML = '点击选择';
+                });
+            } else if (type === 'hero') {
+                selectedCards.hero = [];
+                document.querySelectorAll('[data-type="hero"]').forEach(slot => {
+                    slot.classList.remove('filled');
+                    slot.innerHTML = '点击选择';
+                });
+            } else if (type === 'excluded') {
+                excludedCards = [];
+                document.querySelectorAll('.excluded-card').forEach(el => el.remove());
+            }
+        }
+
+        // 快速输入手牌
+        function quickInput(type) {
+            const input = document.getElementById('heroQuickInput');
+            const text = input.value.trim().toUpperCase();
+
+            if (!text) return;
+
+            // 解析手牌
+            const pattern = /([2-9]|10|J|Q|K|A)(α|β|γ|δ)/g;
+            let match;
+            let cards = [];
+
+            while ((match = pattern.exec(text)) !== null) {
+                const rank = match[1] === '10' ? '10' : match[1];
+                const suit = SUITS_REVERSE[match[2]];
+                if (cards.length < 2) {
+                    cards.push({ rank, suit });
+                }
+            }
+
+            if (cards.length === 2) {
+                cards.forEach((card, i) => {
+                    const code = card.rank + Object.entries(SUITS_CN).find(([k,v]) => k === card.suit)[1];
+                    const isRed = RED_SUITS.includes(card.suit);
+                    fillCardSlot(type, i, card, code, isRed);
+                });
+                input.value = '';
+            } else {
+                alert('请输入正确的格式，如: Aα Kβ');
+            }
+        }
+
+        // ==================== 德州扑克核心算法 ====================
+
+        // 创建牌组
+        function createDeck() {
+            const deck = [];
+            for (const rank of RANKS) {
+                for (const suit of ['♠', '♥', '♦', '♣']) {
+                    deck.push({ rank, suit });
+                }
+            }
+            return deck;
+        }
+
+        // 获取牌面值
+        function getRankValue(rank) {
+            const values = { '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, 'J': 11, 'Q': 12, 'K': 13, 'A': 14 };
+            return values[rank] || 0;
+        }
+
+        // 评估手牌牌型
+        function evaluateHand(cards) {
+            if (cards.length < 5) return { rank: 0, name: '无牌型', values: [] };
+
+            const ranks = cards.map(c => getRankValue(c.rank)).sort((a, b) => b - a);
+            const suits = cards.map(c => c.suit);
+
+            // 检查同花
+            const isFlush = suits.every(s => s === suits[0]);
+
+            // 检查顺子
+            let isStraight = false;
+            let straightHigh = 0;
+            const uniqueRanks = [...new Set(ranks)];
+            if (uniqueRanks.length >= 5) {
+                const sorted = [...uniqueRanks].sort((a, b) => b - a);
+                for (let i = 0; i <= sorted.length - 5; i++) {
+                    if (sorted[i] - sorted[i + 4] === 4) {
+                        isStraight = true;
+                        straightHigh = sorted[i];
+                        break;
+                    }
+                }
+                // A2345顺子（A作为1）
+                if (!isStraight && ranks.includes(14)) {
+                    const lowRanks = ranks.map(r => r === 14 ? 1 : r).sort((a, b) => b - a);
+                    const uniqueLow = [...new Set(lowRanks)];
+                    if (uniqueLow.includes(2) && uniqueLow.includes(3) && uniqueLow.includes(4) && uniqueLow.includes(5) && uniqueLow.includes(1)) {
+                        isStraight = true;
+                        straightHigh = 5;
+                    }
+                }
+            }
+
+            // 统计每种点数的数量
+            const rankCounts = {};
+            ranks.forEach(r => rankCounts[r] = (rankCounts[r] || 0) + 1);
+            const counts = Object.values(rankCounts).sort((a, b) => b - a);
+            const uniqueCount = counts.length;
+
+            // 判断牌型
+            if (isFlush && isStraight && straightHigh === 14) {
+                return { rank: 9, name: '皇家同花顺', values: [100] };
+            }
+            if (isFlush && isStraight) {
+                return { rank: 8, name: '同花顺', values: [straightHigh] };
+            }
+            if (counts[0] === 4) {
+                return { rank: 7, name: '四条', values: [ranks.find(r => rankCounts[r] === 4), ...ranks.filter(r => rankCounts[r] !== 4).slice(0, 1)] };
+            }
+            if (counts[0] === 3 && counts[1] === 2) {
+                return { rank: 6, name: '葫芦', values: [ranks.find(r => rankCounts[r] === 3), ...ranks.filter(r => rankCounts[r] === 2)] };
+            }
+            if (isFlush) {
+                return { rank: 5, name: '同花', values: ranks.slice(0, 5) };
+            }
+            if (isStraight) {
+                return { rank: 4, name: '顺子', values: [straightHigh] };
+            }
+            if (counts[0] === 3) {
+                return { rank: 3, name: '三条', values: [ranks.find(r => rankCounts[r] === 3), ...ranks.filter(r => rankCounts[r] === 1).slice(0, 2)] };
+            }
+            if (counts[0] === 2 && counts[1] === 2) {
+                const pairs = Object.entries(rankCounts).filter(([k, v]) => v === 2).map(Number).sort((a, b) => b - a);
+                return { rank: 2, name: '两对', values: [...pairs, ...ranks.filter(r => rankCounts[r] === 1).slice(0, 1)] };
+            }
+            if (counts[0] === 2) {
+                return { rank: 1, name: '一对', values: [ranks.find(r => rankCounts[r] === 2), ...ranks.filter(r => rankCounts[r] === 1).slice(0, 3)] };
+            }
+            return { rank: 0, name: '高牌', values: ranks.slice(0, 5) };
+        }
+
+        // 比较两手牌
+        function compareHands(hand1, hand2) {
+            if (hand1.rank !== hand2.rank) return hand1.rank > hand2.rank ? 1 : -1;
+            for (let i = 0; i < Math.min(hand1.values.length, hand2.values.length); i++) {
+                if (hand1.values[i] !== hand2.values[i]) {
+                    return hand1.values[i] > hand2.values[i] ? 1 : -1;
+                }
+            }
+            return 0;
+        }
+
+        // 解析手牌范围
+        function parseHandRange(rangeStr) {
+            const hands = [];
+            const parts = rangeStr.split(',').map(s => s.trim());
+
+            for (const part of parts) {
+                if (part.includes('+')) {
+                    // 如 "22+" 或 "A2s+"
+                    const match = part.match(/^([2-9]|10|J|Q|K|A)(10|[2-9]|J|Q|K|A)?(o|s)?\+?$/);
+                    if (match) {
+                        const high = match[1];
+                        const low = match[2] || '';
+                        const type = match[3] || '';
+
+                        // 生成范围内所有手牌
+                        const highValue = getRankValue(high);
+                        for (const rank of RANKS) {
+                            const lowValue = getRankValue(low);
+                            const rankValue = getRankValue(rank);
+                            if (rankValue <= highValue) {
+                                if (low) {
+                                    if (type === 's') {
+                                        hands.push([{ rank: high, suit: '♠' }, { rank, suit: '♠' }].sort((a, b) => getRankValue(b.rank) - getRankValue(a.rank)));
+                                        hands.push([{ rank: high, suit: '♥' }, { rank, suit: '♥' }]);
+                                        hands.push([{ rank: high, suit: '♦' }, { rank, suit: '♦' }]);
+                                        hands.push([{ rank: high, suit: '♣' }, { rank, suit: '♣' }]);
+                                    } else if (type === 'o') {
+                                        const suits = ['♠', '♥', '♦', '♣'];
+                                        for (let i = 0; i < 4; i++) {
+                                            for (let j = i + 1; j < 4; j++) {
+                                                hands.push([suits[i], suits[j]].map(s => ({ rank: high, suit: s })));
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    // 口袋对子
+                                    const suits = ['♠', '♥', '♦', '♣'];
+                                    for (let i = 0; i < 4; i++) {
+                                        for (let j = i + 1; j < 4; j++) {
+                                            hands.push([{ rank, suit: suits[i] }, { rank, suit: suits[j] }]);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // 单手牌，如 "AK" 或 "AKs" 或 "AKo"
+                    const match = part.match(/^([2-9]|10|J|Q|K|A)(10|[2-9]|J|Q|K|A)(o|s)?$/);
+                    if (match) {
+                        const high = match[1];
+                        const low = match[2];
+                        const type = match[3] || '';
+
+                        if (high === low) {
+                            // 口袋对子
+                            const suits = ['♠', '♥', '♦', '♣'];
+                            for (let i = 0; i < 4; i++) {
+                                for (let j = i + 1; j < 4; j++) {
+                                    hands.push([{ rank: high, suit: suits[i] }, { rank: high, suit: suits[j] }]);
+                                }
+                            }
+                        } else if (type === 's') {
+                            // 同花
+                            const suits = ['♠', '♥', '♦', '♣'];
+                            for (const suit of suits) {
+                                hands.push([{ rank: high, suit }, { rank: low, suit }]);
+                            }
+                        } else if (type === 'o') {
+                            // 不同花
+                            const suits = ['♠', '♥', '♦', '♣'];
+                            for (let i = 0; i < 4; i++) {
+                                for (let j = i + 1; j < 4; j++) {
+                                    hands.push([{ rank: high, suit: suits[i] }, { rank: low, suit: suits[j] }]);
+                                }
+                            }
+                        } else {
+                            // 任意组合
+                            const suits = ['♠', '♥', '♦', '♣'];
+                            for (const s1 of suits) {
+                                for (const s2 of suits) {
+                                    if (s1 !== s2) {
+                                        hands.push([{ rank: high, suit: s1 }, { rank: low, suit: s2 }]);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            return hands;
+        }
+
+        // 计算胜率
+        function calculateWinRate() {
+            const heroCards = selectedCards.hero.filter(c => c !== null);
+            const communityCards = selectedCards.community.filter(c => c !== null);
+
+            if (heroCards.length !== 2) {
+                alert('请先选择您的手牌（2张）');
+                return;
+            }
+
+            // 获取排除的牌
+            const excludedSet = new Set(excludedCards.map(c => c.rank + c.suit));
+
+            // 获取对手范围
+            const opponentRangeStr = document.getElementById('opponentRange').value;
+            let opponentHands = parseHandRange(opponentRangeStr);
+
+            // 过滤排除的牌
+            opponentHands = opponentHands.filter(hand => {
+                return !hand.some(c => excludedSet.has(c.rank + c.suit));
+            });
+
+            if (opponentHands.length === 0) {
+                opponentHands = [[
+                    { rank: '2', suit: '♠' },
+                    { rank: '3', suit: '♠' }
+                ]]; // 默认一手
+            }
+
+            // 计算需要补发的牌
+            const totalKnown = heroCards.length + communityCards.length;
+            const needCommunity = 5 - communityCards.length;
+
+            let wins = 0, ties = 0, losses = 0;
+            let simulations = 0;
+            const maxSimulations = 5000;
+
+            // 获取可用牌池
+            const usedCards = new Set([
+                ...heroCards.map(c => c.rank + c.suit),
+                ...communityCards.map(c => c.rank + c.suit),
+                ...excludedCards.map(c => c.rank + c.suit)
+            ]);
+
+            const deck = createDeck().filter(c => !usedCards.has(c.rank + c.suit));
+
+            // 蒙特卡洛模拟
+            for (let i = 0; i < maxSimulations; i++) {
+                // 随机抽取对手手牌
+                const oppHand = opponentHands[Math.floor(Math.random() * opponentHands.length)];
+
+                // 补发公共牌
+                const shuffledDeck = [...deck].sort(() => Math.random() - 0.5);
+                const fullCommunity = [
+                    ...communityCards,
+                    ...shuffledDeck.slice(0, needCommunity)
+                ];
+
+                // 评估牌型
+                const heroBest = evaluateHand([...heroCards, ...fullCommunity]);
+                const oppBest = evaluateHand([...oppHand, ...fullCommunity]);
+
+                const result = compareHands(heroBest, oppBest);
+                if (result > 0) wins++;
+                else if (result === 0) ties++;
+                else losses++;
+                simulations++;
+            }
+
+            const total = wins + ties + losses;
+            const winRate = ((wins / total) * 100).toFixed(1);
+            const tieRate = ((ties / total) * 100).toFixed(1);
+            const loseRate = ((losses / total) * 100).toFixed(1);
+
+            document.getElementById('winRate').textContent = winRate + '%';
+            document.getElementById('tieRate').textContent = tieRate + '%';
+            document.getElementById('loseRate').textContent = loseRate + '%';
+        }
+    </script>
+</body>
+</html>

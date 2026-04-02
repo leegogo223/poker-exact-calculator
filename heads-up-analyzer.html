@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>德州扑克 · 单挑分析器</title>
+<style>
+:root {
+  --bg: #0d1117;
+  --bg2: #161b22;
+  --bg3: #21262d;
+  --border: #30363d;
+  --blue: #58a6ff;
+  --green: #3fb950;
+  --red: #f85149;
+  --yellow: #d29922;
+  --purple: #bc8cff;
+  --orange: #e3b341;
+  --text: #c9d1d9;
+  --text2: #8b949e;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'SF Pro', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  min-height: 100vh;
+  padding: 16px;
+}
+
+/* ─── Header ─── */
+.header {
+  text-align: center;
+  padding: 20px 0 28px;
+}
+.header h1 { font-size: 2rem; color: var(--blue); letter-spacing: .04em; }
+.header p  { color: var(--text2); margin-top: 6px; font-size: .9rem; }
+
+/* ─── Layout ─── */
+.layout {
+  display: grid;
+  grid-template-columns: 340px 1fr 300px;
+  gap: 16px;
+  max-width: 1440px;
+  margin: 0 auto;
+}
+
+/* ─── Panel ─── */
+.panel {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+}
+.panel-title {
+  font-size: .85rem;
+  font-weight: 600;
+  color: var(--text2);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* ─── Card Picker ─── */
+.card-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.card-slot {
+  width: 56px; height: 78px;
+  background: var(--bg3);
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  cursor: pointer;
+  font-size: .65rem;
+  color: var(--text2);
+  transition: .2s;
+  position: relative;
+  user-select: none;
+}
+.card-slot:hover { border-color: var(--blue); color: var(--blue); }
+.card-slot.filled { border-style: solid; border-color: var(--blue); }
+.card-slot .c-rank { font-size: 1.3rem; font-weight: 700; line-height: 1; }
+.card-slot .c-suit { font-size: 1.1rem; }
+.card-slot.red-card  .c-rank,
+.card-slot.red-card  .c-suit  { color: #ff6b7a; }
+.card-slot.black-card .c-rank,
+.card-slot.black-card .c-suit { color: #e6e6e6; }
+.card-slot .del-btn {
+  position: absolute; top:-7px; right:-7px;
+  width: 18px; height: 18px;
+  background: var(--red); border-radius: 50%;
+  border: none; color: #fff; font-size: 11px;
+  cursor: pointer; display: none;
+  align-items: center; justify-content: center;
+}
+.card-slot.filled .del-btn { display: flex; }
+
+/* ─── Range Matrix ─── */
+.range-matrix {
+  display: grid;
+  grid-template-columns: repeat(13, 1fr);
+  gap: 2px;
+  margin: 8px 0;
+}
+.rm-cell {
+  aspect-ratio: 1;
+  border-radius: 4px;
+  font-size: .55rem;
+  font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: .15s;
+  user-select: none;
+  border: 1px solid transparent;
+  background: var(--bg3);
+  color: var(--text2);
+}
+.rm-cell:hover { filter: brightness(1.3); }
+.rm-cell.pair    { background: #1f4788; color: #8ab4f8; }
+.rm-cell.suited  { background: #0d3d2a; color: #56d364; }
+.rm-cell.offsuit { background: #2d1f0d; color: #e3b341; }
+.rm-cell.active.pair    { background: #2563eb; color: #fff; border-color: #60a5fa; }
+.rm-cell.active.suited  { background: #16a34a; color: #fff; border-color: #4ade80; }
+.rm-cell.active.offsuit { background: #b45309; color: #fff; border-color: #fcd34d; }
+
+.range-tools {
+  display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;
+}
+.rtag {
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: .75rem;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+  color: var(--text2);
+  transition: .2s;
+}
+.rtag:hover { background: var(--blue); color: #fff; border-color: var(--blue); }
+.range-count {
+  font-size: .8rem; color: var(--text2); margin-top: 6px;
+}
+.range-count span { color: var(--blue); font-weight: 600; }
+
+/* ─── Position & Style ─── */
+.pos-row {
+  display: grid; grid-template-columns: repeat(3,1fr); gap: 6px;
+  margin-bottom: 12px;
+}
+.pos-btn {
+  padding: 8px 4px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+  color: var(--text2);
+  font-size: .78rem;
+  cursor: pointer;
+  text-align: center;
+  transition: .2s;
+}
+.pos-btn:hover, .pos-btn.active {
+  background: var(--purple);
+  color: #fff; border-color: var(--purple);
+}
+
+.style-sliders { display: flex; flex-direction: column; gap: 10px; }
+.slider-row { display: flex; flex-direction: column; gap: 4px; }
+.slider-row label {
+  display: flex; justify-content: space-between;
+  font-size: .8rem; color: var(--text2);
+}
+.slider-row label span { color: var(--blue); }
+input[type=range] {
+  -webkit-appearance: none;
+  width: 100%; height: 4px;
+  border-radius: 2px;
+  background: var(--bg3);
+  outline: none;
+  cursor: pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--blue);
+  cursor: pointer;
+}
+
+/* ─── Win Rate ─── */
+.wr-big {
+  text-align: center;
+  padding: 24px 10px;
+  background: var(--bg3);
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+.wr-big .wr-num {
+  font-size: 3.6rem; font-weight: 700;
+  background: linear-gradient(135deg, #58a6ff, #3fb950);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  line-height: 1;
+}
+.wr-big .wr-label { font-size: .85rem; color: var(--text2); margin-top: 6px; }
+
+.wr-bars { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.wr-bar-row { display: flex; align-items: center; gap: 8px; }
+.wr-bar-label { width: 32px; font-size: .78rem; color: var(--text2); }
+.wr-bar-track {
+  flex: 1; height: 8px; background: var(--bg3); border-radius: 4px; overflow: hidden;
+}
+.wr-bar-fill {
+  height: 100%; border-radius: 4px; transition: width .8s ease;
+  width: 0;
+}
+.wr-bar-fill.win  { background: linear-gradient(90deg, #3fb950, #56d364); }
+.wr-bar-fill.tie  { background: linear-gradient(90deg, #d29922, #e3b341); }
+.wr-bar-fill.lose { background: linear-gradient(90deg, #f85149, #ff6b7a); }
+.wr-bar-val { width: 40px; font-size: .78rem; text-align: right; }
+
+.calc-btn {
+  width: 100%;
+  padding: 13px;
+  border: none;
+  border-radius: 10px;
+  font-size: 1rem; font-weight: 600;
+  background: linear-gradient(135deg, #1d4ed8, #0ea5e9);
+  color: #fff; cursor: pointer;
+  transition: .2s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.calc-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+.calc-btn:active { transform: translateY(0); }
+
+.equity-detail {
+  margin-top: 12px;
+  background: var(--bg3);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.eq-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: .82rem;
+}
+.eq-row:last-child { border-bottom: none; }
+.eq-row .eq-label { color: var(--text2); }
+.eq-row .eq-val   { font-weight: 600; }
+
+/* ─── My Hand ─── */
+.my-hand-display {
+  display: flex; gap: 8px; align-items: center;
+  padding: 10px; background: var(--bg3);
+  border-radius: 8px; margin-bottom: 12px;
+}
+.mhd-card {
+  width: 44px; height: 62px;
+  background: #fff; border-radius: 6px;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  font-size: .85rem; font-weight: 700;
+}
+.mhd-card.red { color: #e53e3e; }
+.mhd-card.black { color: #1a202c; }
+.mhd-card.empty {
+  background: var(--bg); border: 1px dashed var(--border); color: var(--text2);
+  font-size: .65rem;
+}
+
+/* ─── Community ─── */
+.comm-row {
+  display: flex; gap: 8px; flex-wrap: wrap;
+}
+
+/* ─── Selector Modal ─── */
+.modal-bg {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,.7); z-index: 900;
+}
+.modal-bg.open { display: block; }
+.modal {
+  display: none; position: fixed;
+  top: 50%; left: 50%; transform: translate(-50%,-50%);
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 16px; padding: 20px;
+  z-index: 901; width: 420px; max-width: 95vw;
+}
+.modal.open { display: block; }
+.modal-title { font-weight: 600; margin-bottom: 14px; text-align: center; }
+.suit-grid {
+  display: grid; grid-template-columns: repeat(4,1fr); gap: 10px;
+  margin-bottom: 12px;
+}
+.suit-btn {
+  padding: 14px 6px;
+  border-radius: 10px;
+  border: none; cursor: pointer;
+  font-size: 1.2rem; font-weight: 700;
+  transition: .2s;
+}
+.suit-btn.red   { background: #fff3f3; color: #e53e3e; }
+.suit-btn.black { background: #f0f0f0; color: #1a202c; }
+.suit-btn:hover { transform: scale(1.05); }
+.suit-btn.disabled { opacity: .3; cursor: not-allowed; pointer-events: none; }
+.rank-grid-modal {
+  display: grid; grid-template-columns: repeat(13,1fr); gap: 4px;
+  margin-bottom: 10px;
+}
+.rk-btn {
+  padding: 8px 2px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg3); color: var(--text);
+  font-size: .78rem; font-weight: 600;
+  cursor: pointer; text-align: center;
+  transition: .2s;
+}
+.rk-btn:hover { background: var(--blue); color: #fff; }
+.rk-btn.selected { background: var(--blue); color: #fff; border-color: var(--blue); }
+.modal-close {
+  width: 100%; padding: 9px;
+  border-radius: 8px; border: 1px solid var(--border);
+  background: var(--bg3); color: var(--text2);
+  cursor: pointer; font-size: .9rem; margin-top: 4px;
+}
+
+/* ─── Info Box ─── */
+.info-box {
+  background: var(--bg3); border-radius: 8px; padding: 10px 12px;
+  font-size: .8rem; color: var(--text2); margin-top: 10px;
+  border-left: 3px solid var(--blue);
+}
+
+/* ─── Spinner ─── */
+.spinner {
+  width: 18px; height: 18px;
+  border: 3px solid rgba(255,255,255,.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+  display: none;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ─── Legend ─── */
+.legend { display: flex; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+.lg-item { display: flex; align-items: center; gap: 4px; font-size: .75rem; color: var(--text2); }
+.lg-dot { width: 10px; height: 10px; border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🃏 德州扑克单挑分析器</h1>
+  <p>输入手牌、设置对手范围，计算精准胜率 Equity</p>
+</div>
+
+<div class="layout">
+
+  <!-- ══ 左栏：我的手牌 + 公共牌 ══ -->
+  <div style="display:flex;flex-direction:column;gap:14px;">
+
+    <!-- 我的手牌 -->
+    <div class="panel">
+      <div class="panel-title">🎯 我的手牌</div>
+      <div class="card-row" id="heroRow">
+        <div class="card-slot" data-type="hero" data-idx="0" onclick="openModal('hero',0)">
+          <span>点击</span><span>选牌</span>
+        </div>
+        <div class="card-slot" data-type="hero" data-idx="1" onclick="openModal('hero',1)">
+          <span>点击</span><span>选牌</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 公共牌 -->
+    <div class="panel">
+      <div class="panel-title">🎴 公共牌</div>
+      <div class="comm-row" id="commRow">
+        <div class="card-slot" data-type="comm" data-idx="0" onclick="openModal('comm',0)"><span>Flop</span><span>1</span></div>
+        <div class="card-slot" data-type="comm" data-idx="1" onclick="openModal('comm',1)"><span>Flop</span><span>2</span></div>
+        <div class="card-slot" data-type="comm" data-idx="2" onclick="openModal('comm',2)"><span>Flop</span><span>3</span></div>
+        <div class="card-slot" data-type="comm" data-idx="3" onclick="openModal('comm',3)"><span>Turn</span></div>
+        <div class="card-slot" data-type="comm" data-idx="4" onclick="openModal('comm',4)"><span>River</span></div>
+      </div>
+      <div class="range-tools" style="margin-top:10px;">
+        <span class="rtag" onclick="clearType('comm')">清空公共牌</span>
+        <span class="rtag" onclick="clearType('hero')">清空手牌</span>
+      </div>
+    </div>
+
+    <!-- 对手角色分析 -->
+    <div class="panel">
+      <div class="panel-title">👤 对手角色分析</div>
+
+      <div style="font-size:.8rem;color:var(--text2);margin-bottom:6px;">位置</div>
+      <div class="pos-row" id="posRow">
+        <div class="pos-btn active" data-pos="BTN" onclick="selectPos(this)">BTN<br><span style="font-size:.65rem;opacity:.7">庄家</span></div>
+        <div class="pos-btn" data-pos="CO"  onclick="selectPos(this)">CO<br><span style="font-size:.65rem;opacity:.7">截断位</span></div>
+        <div class="pos-btn" data-pos="HJ"  onclick="selectPos(this)">HJ<br><span style="font-size:.65rem;opacity:.7">枪口后2</span></div>
+        <div class="pos-btn" data-pos="MP"  onclick="selectPos(this)">MP<br><span style="font-size:.65rem;opacity:.7">中间位</span></div>
+        <div class="pos-btn" data-pos="EP"  onclick="selectPos(this)">EP<br><span style="font-size:.65rem;opacity:.7">早期位</span></div>
+        <div class="pos-btn" data-pos="BB"  onclick="selectPos(this)">BB<br><span style="font-size:.65rem;opacity:.7">大盲</span></div>
+      </div>
+
+      <div style="font-size:.8rem;color:var(--text2);margin-bottom:8px;">风格参数</div>
+      <div class="style-sliders">
+        <div class="slider-row">
+          <label>VPIP（入池率）<span id="vpipVal">30%</span></label>
+          <input type="range" min="10" max="80" value="30" id="vpip" oninput="updateSlider('vpip')">
+        </div>
+        <div class="slider-row">
+          <label>PFR（翻前加注率）<span id="pfrVal">22%</span></label>
+          <input type="range" min="5" max="60" value="22" id="pfr" oninput="updateSlider('pfr')">
+        </div>
+        <div class="slider-row">
+          <label>3-Bet率<span id="threebetVal">8%</span></label>
+          <input type="range" min="2" max="20" value="8" id="threebet" oninput="updateSlider('threebet')">
+        </div>
+        <div class="slider-row">
+          <label>AF（激进系数）<span id="afVal">2.5</span></label>
+          <input type="range" min="5" max="60" value="25" step="1" id="af" oninput="updateSlider('af')">
+        </div>
+      </div>
+      <div class="info-box" id="styleDesc">
+        📊 标准型对手 — VPIP/PFR 差值适中，攻防均衡，3-Bet率正常。
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══ 中栏：范围矩阵 ══ -->
+  <div class="panel">
+    <div class="panel-title">
+      📐 对手手牌范围矩阵
+      <span style="margin-left:auto;font-size:.8rem;color:var(--text2);">点击格子选择 / 拖拽涂抹</span>
+    </div>
+
+    <div class="legend">
+      <div class="lg-item"><div class="lg-dot" style="background:#2563eb"></div>口袋对</div>
+      <div class="lg-item"><div class="lg-dot" style="background:#16a34a"></div>同花</div>
+      <div class="lg-item"><div class="lg-dot" style="background:#b45309"></div>非同花</div>
+    </div>
+
+    <div class="range-matrix" id="rangeMatrix" style="margin-top:12px;"></div>
+
+    <div class="range-count">
+      已选 <span id="comboCnt">0</span> 种组合，约占所有起手牌 <span id="comboRatio">0%</span>
+    </div>
+
+    <div class="range-tools" style="margin-top:10px;">
+      <span class="rtag" onclick="setPreset('premium')">超强牌 Premium</span>
+      <span class="rtag" onclick="setPreset('tight')">Tight 紧型 ~15%</span>
+      <span class="rtag" onclick="setPreset('standard')">标准 ~25%</span>
+      <span class="rtag" onclick="setPreset('loose')">宽松 ~40%</span>
+      <span class="rtag" onclick="setPreset('all')">全选 All</span>
+      <span class="rtag" onclick="clearRange()">清空</span>
+    </div>
+
+    <!-- 排除的牌 -->
+    <div style="margin-top:16px;">
+      <div class="panel-title" style="margin-bottom:8px;">🚫 对手不可能持有的牌</div>
+      <div id="excludedArea" style="display:flex;gap:6px;flex-wrap:wrap;min-height:50px;background:var(--bg3);border-radius:8px;padding:8px;border:1px solid #f8514930;">
+        <div id="addExcBtn" class="card-slot" style="width:44px;height:62px;font-size:.65rem;border-color:#f8514930;"
+             onclick="openModal('excl',99)"><span>+排除</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 右栏：胜率结果 ══ -->
+  <div style="display:flex;flex-direction:column;gap:14px;">
+
+    <div class="panel">
+      <div class="panel-title">⚡ 胜率计算</div>
+
+      <div class="wr-big">
+        <div class="wr-num" id="wrNum">—</div>
+        <div class="wr-label">我的 Equity</div>
+      </div>
+
+      <div class="wr-bars">
+        <div class="wr-bar-row">
+          <div class="wr-bar-label" style="color:var(--green)">胜</div>
+          <div class="wr-bar-track"><div class="wr-bar-fill win" id="barWin"></div></div>
+          <div class="wr-bar-val" id="valWin">—</div>
+        </div>
+        <div class="wr-bar-row">
+          <div class="wr-bar-label" style="color:var(--yellow)">平</div>
+          <div class="wr-bar-track"><div class="wr-bar-fill tie" id="barTie"></div></div>
+          <div class="wr-bar-val" id="valTie">—</div>
+        </div>
+        <div class="wr-bar-row">
+          <div class="wr-bar-label" style="color:var(--red)">负</div>
+          <div class="wr-bar-track"><div class="wr-bar-fill lose" id="barLose"></div></div>
+          <div class="wr-bar-val" id="valLose">—</div>
+        </div>
+      </div>
+
+      <button class="calc-btn" id="calcBtn" onclick="calculate()">
+        <span id="calcText">⚡ 计算胜率</span>
+        <div class="spinner" id="calcSpinner"></div>
+      </button>
+
+      <div class="equity-detail" id="eqDetail" style="display:none;">
+        <div class="eq-row"><span class="eq-label">模拟局数</span><span class="eq-val" id="eqSims">—</span></div>
+        <div class="eq-row"><span class="eq-label">对手组合数</span><span class="eq-val" id="eqCombos">—</span></div>
+        <div class="eq-row"><span class="eq-label">我的最佳牌型</span><span class="eq-val" id="eqMyBest">—</span></div>
+        <div class="eq-row"><span class="eq-label">公共牌状态</span><span class="eq-val" id="eqBoard">—</span></div>
+      </div>
+    </div>
+
+    <!-- 牌型大小速查 -->
+    <div class="panel">
+      <div class="panel-title">📋 牌型速查</div>
+      <div style="display:flex;flex-direction:column;gap:4px;font-size:.8rem;">
+        <div class="eq-row"><span class="eq-label">① 高牌</span><span style="color:var(--text2)">散牌</span></div>
+        <div class="eq-row"><span class="eq-label">② 一对</span><span style="color:var(--text2)">两张同点</span></div>
+        <div class="eq-row"><span class="eq-label">③ 两对</span><span style="color:var(--text2)">两个对子</span></div>
+        <div class="eq-row"><span class="eq-label">④ 三条</span><span style="color:var(--text2)">三张同点</span></div>
+        <div class="eq-row"><span class="eq-label">⑤ 顺子</span><span style="color:var(--text2)">连续5张</span></div>
+        <div class="eq-row"><span class="eq-label">⑥ 同花</span><span style="color:var(--text2)">5张同花</span></div>
+        <div class="eq-row"><span class="eq-label">⑦ 葫芦</span><span style="color:var(--text2)">三条+对子</span></div>
+        <div class="eq-row"><span class="eq-label">⑧ 四条</span><span style="color:var(--text2)">四张同点</span></div>
+        <div class="eq-row"><span class="eq-label">⑨ 同花顺</span><span style="color:var(--text2)">同花连续5张</span></div>
+        <div class="eq-row"><span class="eq-label">🏆 皇家同花顺</span><span style="color:#ffd700">最强</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-bg" id="modalBg" onclick="closeModal()"></div>
+<div class="modal" id="modalBox">
+  <div class="modal-title" id="modalTitle">选择牌面</div>
+  <div class="rank-grid-modal" id="rankGridModal"></div>
+  <div class="suit-grid" id="suitGrid" style="display:none;"></div>
+  <button class="modal-close" onclick="closeModal()">取消</button>
+</div>
+
+<script>
+// ═══════════════ 常量 ═══════════════
+const RANKS  = ['A','K','Q','J','10','9','8','7','6','5','4','3','2'];
+const RANKS_V = {'2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'10':10,'J':11,'Q':12,'K':13,'A':14};
+const SUITS  = ['♠','♥','♦','♣'];
+const RED_S  = new Set(['♥','♦']);
+const SUIT_NAMES = {'♠':'黑桃α','♥':'红桃β','♦':'方片δ','♣':'梅花γ'};
+
+// ═══════════════ 状态 ═══════════════
+let heroCards = [null, null];
+let commCards = [null, null, null, null, null];
+let exclCards = [];          // 对手不可能有的单张
+let activeRange = new Set(); // 选中的range格子 key="A K s" 等
+let modalCtx = { type: null, idx: null, rank: null };
+let isDragging = false;
+
+// ═══════════════ 建立52张牌 ═══════════════
+function allCards() {
+  const d = [];
+  for (const r of ['2','3','4','5','6','7','8','9','10','J','Q','K','A'])
+    for (const s of SUITS) d.push({rank:r,suit:s});
+  return d;
+}
+function cardKey(c) { return c.rank + c.suit; }
+
+// ═══════════════ Range Matrix ═══════════════
+function buildMatrix() {
+  const mat = document.getElementById('rangeMatrix');
+  mat.innerHTML = '';
+  // 顺序：A K Q J 10 9 8 7 6 5 4 3 2  (行=col1, 列=col2)
+  for (let i = 0; i < 13; i++) {
+    for (let j = 0; j < 13; j++) {
+      const r1 = RANKS[i], r2 = RANKS[j];
+      const cell = document.createElement('div');
+      const isPair   = i === j;
+      const isSuited = j > i;  // 右上三角=suited
+      const isOffsuit = i > j; // 左下三角=offsuit
+      let cls = 'rm-cell';
+      if (isPair)    cls += ' pair';
+      if (isSuited)  cls += ' suited';
+      if (isOffsuit) cls += ' offsuit';
+
+      const key = isPair ? `${r1}${r1}` : isSuited ? `${r1}${r2}s` : `${r2}${r1}o`;
+      cell.className = cls;
+      cell.dataset.key = key;
+      cell.textContent = isPair ? r1 : isSuited ? `${r1}${r2}s` : `${r2}${r1}o`;
+      cell.style.fontSize = (r1==='10'||r2==='10') ? '.42rem' : '';
+
+      cell.addEventListener('mousedown', () => { isDragging = true; toggleCell(cell); });
+      cell.addEventListener('mouseenter', () => { if (isDragging) toggleCell(cell); });
+      cell.addEventListener('mouseup', () => { isDragging = false; });
+      mat.appendChild(cell);
+    }
+  }
+  document.body.addEventListener('mouseup', () => isDragging = false);
+}
+
+function toggleCell(cell) {
+  const key = cell.dataset.key;
+  if (activeRange.has(key)) {
+    activeRange.delete(key);
+    cell.classList.remove('active');
+  } else {
+    activeRange.add(key);
+    cell.classList.add('active');
+  }
+  updateComboCount();
+}
+
+function keyToCombos(key) {
+  // Returns count of distinct hole-card combos
+  if (key.endsWith('s')) return 4;      // suited: 4 combos
+  if (key.endsWith('o')) return 12;     // offsuit: 12 combos
+  return 6;                             // pair: C(4,2)=6
+}
+
+function keyToCardList(key) {
+  // Returns array of [card1,card2] pairs for the key
+  const combos = [];
+  if (key.length === 2 && key[0]===key[1]) {
+    // pair
+    const r = key[0]==='1' ? '10' : key[0]; // handle '10' edge
+    for (let i=0;i<4;i++) for (let j=i+1;j<4;j++)
+      combos.push([{rank:r,suit:SUITS[i]},{rank:r,suit:SUITS[j]}]);
+  } else if (key.endsWith('s')) {
+    const m = key.match(/^(\d{1,2}|[AKQJ])(\d{1,2}|[AKQJ])s$/);
+    if (!m) return [];
+    const [,r1,r2] = m;
+    for (const s of SUITS) combos.push([{rank:r1,suit:s},{rank:r2,suit:s}]);
+  } else if (key.endsWith('o')) {
+    const m = key.match(/^(\d{1,2}|[AKQJ])(\d{1,2}|[AKQJ])o$/);
+    if (!m) return [];
+    const [,r1,r2] = m;
+    for (let i=0;i<4;i++) for (let j=0;j<4;j++) {
+      if (i!==j) combos.push([{rank:r1,suit:SUITS[i]},{rank:r2,suit:SUITS[j]}]);
+    }
+  }
+  return combos;
+}
+
+function updateComboCount() {
+  let total = 0;
+  for (const k of activeRange) total += keyToCombos(k);
+  document.getElementById('comboCnt').textContent = total;
+  document.getElementById('comboRatio').textContent = (total/1326*100).toFixed(1)+'%';
+}
+
+function setPreset(name) {
+  clearRange();
+  const presets = {
+    premium: ['AA','KK','QQ','JJ','10 10','AKs','AKo','AQs','AQo'],
+    tight: ['AA','KK','QQ','JJ','10 10','99','88','AKs','AKo','AQs','AQo','AJs','AJo',
+            'KQs','KQo','KJs','ATs','QJs'],
+    standard: null,  // handled below
+    loose:  null,
+    all: null
+  };
+
+  if (name === 'all') {
+    document.querySelectorAll('.rm-cell').forEach(c => {
+      c.classList.add('active');
+      activeRange.add(c.dataset.key);
+    });
+  } else if (name === 'standard') {
+    // ~25% = pairs 22+, broadway, suited connectors, Ax suited
+    document.querySelectorAll('.rm-cell').forEach(c => {
+      const k = c.dataset.key;
+      const r1v = RANKS_V[k.match(/^(\d{1,2}|[AKQJ])/)[1]];
+      if (r1v >= 9 || k.endsWith('s') && r1v >= 6) {
+        c.classList.add('active'); activeRange.add(k);
+      }
+    });
+  } else if (name === 'loose') {
+    document.querySelectorAll('.rm-cell').forEach(c => {
+      const k = c.dataset.key;
+      const r1v = RANKS_V[k.match(/^(\d{1,2}|[AKQJ])/)[1]];
+      if (r1v >= 5 || k.endsWith('s')) {
+        c.classList.add('active'); activeRange.add(k);
+      }
+    });
+  } else {
+    // premium / tight: match by text
+    const keys = presets[name];
+    if (!keys) return;
+    document.querySelectorAll('.rm-cell').forEach(c => {
+      // simplified match
+      const k = c.dataset.key;
+      const baseK = k.replace('s','').replace('o','');
+      if (keys.some(p => p.replace(/\s/g,'') === baseK.replace(/\s/g,''))) {
+        c.classList.add('active'); activeRange.add(k);
+      }
+    });
+  }
+  updateComboCount();
+}
+
+function clearRange() {
+  activeRange.clear();
+  document.querySelectorAll('.rm-cell').forEach(c => c.classList.remove('active'));
+  updateComboCount();
+}
+
+// ═══════════════ Card Modal ═══════════════
+function openModal(type, idx) {
+  modalCtx = { type, idx, rank: null };
+  document.getElementById('modalBg').classList.add('open');
+  document.getElementById('modalBox').classList.add('open');
+  document.getElementById('suitGrid').style.display = 'none';
+  renderRankGrid();
+}
+function closeModal() {
+  document.getElementById('modalBg').classList.remove('open');
+  document.getElementById('modalBox').classList.remove('open');
+}
+
+function renderRankGrid() {
+  const grid = document.getElementById('rankGridModal');
+  const disp_ranks = ['A','K','Q','J','10','9','8','7','6','5','4','3','2'];
+  grid.innerHTML = disp_ranks.map(r =>
+    `<div class="rk-btn" onclick="selectRank('${r}')">${r}</div>`
+  ).join('');
+  document.getElementById('modalTitle').textContent = '① 选点数';
+}
+
+function selectRank(rank) {
+  modalCtx.rank = rank;
+  document.getElementById('rankGridModal').style.display = 'none';
+  const sg = document.getElementById('suitGrid');
+  sg.style.display = 'grid';
+  document.getElementById('modalTitle').textContent = `② 选花色 — ${rank}`;
+
+  const used = getUsedCards();
+  sg.innerHTML = SUITS.map(s => {
+    const key = rank+s;
+    const disabled = used.has(key) ? ' disabled' : '';
+    const isRed = RED_S.has(s) ? 'red' : 'black';
+    return `<button class="suit-btn ${isRed}${disabled}" onclick="selectCard('${rank}','${s}')">
+      ${rank}<br>${s}
+    </button>`;
+  }).join('');
+}
+
+function getUsedCards() {
+  const s = new Set();
+  heroCards.forEach(c => c && s.add(cardKey(c)));
+  commCards.forEach(c => c && s.add(cardKey(c)));
+  exclCards.forEach(c => s.add(cardKey(c)));
+  return s;
+}
+
+function selectCard(rank, suit) {
+  const card = {rank, suit};
+  const {type, idx} = modalCtx;
+  if (type === 'hero') { heroCards[idx] = card; renderHeroSlot(idx); }
+  else if (type === 'comm') { commCards[idx] = card; renderCommSlot(idx); }
+  else if (type === 'excl') { addExclCard(card); }
+  closeModal();
+  // reset modal for next use
+  document.getElementById('rankGridModal').style.display = 'grid';
+}
+
+function renderSlot(slotEl, card) {
+  if (!card) {
+    slotEl.classList.remove('filled','red-card','black-card');
+    slotEl.innerHTML = `<span>点击</span><span>选牌</span>`;
+    return;
+  }
+  const isRed = RED_S.has(card.suit);
+  slotEl.classList.add('filled', isRed ? 'red-card' : 'black-card');
+  slotEl.classList.remove(isRed ? 'black-card' : 'red-card');
+  slotEl.innerHTML = `
+    <span class="c-rank">${card.rank}</span>
+    <span class="c-suit">${card.suit}</span>
+    <button class="del-btn" onclick="delCard(event,'${slotEl.dataset.type}',${slotEl.dataset.idx})">×</button>
+  `;
+}
+
+function renderHeroSlot(idx) {
+  const slot = document.querySelector(`[data-type="hero"][data-idx="${idx}"]`);
+  renderSlot(slot, heroCards[idx]);
+}
+function renderCommSlot(idx) {
+  const slot = document.querySelector(`[data-type="comm"][data-idx="${idx}"]`);
+  renderSlot(slot, commCards[idx]);
+}
+
+function delCard(e, type, idx) {
+  e.stopPropagation();
+  if (type==='hero') { heroCards[idx]=null; renderHeroSlot(idx); }
+  else if (type==='comm') { commCards[idx]=null; renderCommSlot(idx); }
+}
+
+function clearType(t) {
+  if (t==='hero') { heroCards=[null,null]; [0,1].forEach(i=>renderHeroSlot(i)); }
+  else { commCards=[null,null,null,null,null]; [0,1,2,3,4].forEach(i=>renderCommSlot(i)); }
+}
+
+// Excluded cards
+function addExclCard(card) {
+  if (exclCards.some(c=>cardKey(c)===cardKey(card))) return;
+  exclCards.push(card);
+  const area = document.getElementById('excludedArea');
+  const el = document.createElement('div');
+  const isRed = RED_S.has(card.suit);
+  el.className = `card-slot filled ${isRed?'red-card':'black-card'}`;
+  el.style.cssText='width:44px;height:62px;cursor:pointer;';
+  el.innerHTML = `<span class="c-rank" style="font-size:1rem">${card.rank}</span>
+    <span class="c-suit" style="font-size:.9rem">${card.suit}</span>
+    <button class="del-btn" style="display:flex;" onclick="removeExcl(event,'${cardKey(card)}')">×</button>`;
+  area.insertBefore(el, document.getElementById('addExcBtn'));
+}
+
+function removeExcl(e, key) {
+  e.stopPropagation();
+  exclCards = exclCards.filter(c=>cardKey(c)!==key);
+  e.target.closest('.card-slot').remove();
+}
+
+// ═══════════════ Position / Style ═══════════════
+function selectPos(btn) {
+  document.querySelectorAll('.pos-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function updateSlider(id) {
+  const v = document.getElementById(id).value;
+  if (id==='af') {
+    document.getElementById('afVal').textContent = (v/10).toFixed(1);
+  } else {
+    document.getElementById(id+'Val').textContent = v+'%';
+  }
+  updateStyleDesc();
+}
+
+function updateStyleDesc() {
+  const vpip = parseInt(document.getElementById('vpip').value);
+  const pfr  = parseInt(document.getElementById('pfr').value);
+  const af   = parseInt(document.getElementById('af').value)/10;
+  const tb   = parseInt(document.getElementById('threebet').value);
+
+  let style = '';
+  if (vpip < 20) style = '🔒 超紧型 — 极少参与底池，手牌范围很窄，应给予高度尊重。';
+  else if (vpip < 28 && pfr > 18) style = '🎯 TAG（紧凶型）— 经典有位优势玩法，用强牌积极下注，相对可预测。';
+  else if (vpip >= 28 && vpip < 40 && af >= 2) style = '⚡ LAG（宽凶型）— 宽范围入池且高频下注，难以对抗，需谨慎。';
+  else if (vpip >= 40 && af < 2) style = '🐠 鱼型 — 大量入池但不积极，适合价值押注，避免诈唬。';
+  else if (vpip >= 40 && af >= 2) style = '🌪 疯鱼型 — 极宽范围+高频下注，变化极大，需要强牌/大底池。';
+  else if (pfr < vpip * 0.5) style = '📉 被动型 — 进入底池后多跟注少加注，常有弱对/摸牌。';
+  else style = '📊 标准型 — VPIP/PFR 均衡，偏经典 TAG 打法。';
+
+  document.getElementById('styleDesc').textContent = style;
+}
+
+// ═══════════════ 手牌评估核心 ═══════════════
+function rankVal(r) { return RANKS_V[r]; }
+
+function evaluateFive(cards) {
+  // cards: exactly 5 {rank,suit}
+  const rs = cards.map(c=>rankVal(c.rank)).sort((a,b)=>b-a);
+  const ss = cards.map(c=>c.suit);
+  const flush = ss.every(s=>s===ss[0]);
+  const rcnt = {};
+  rs.forEach(r=>{rcnt[r]=(rcnt[r]||0)+1;});
+  const cnts = Object.values(rcnt).sort((a,b)=>b-a);
+  const uniq = [...new Set(rs)].sort((a,b)=>b-a);
+
+  let straight=false, strHigh=0;
+  if (uniq.length>=5) {
+    for (let i=0;i<=uniq.length-5;i++) {
+      if (uniq[i]-uniq[i+4]===4) { straight=true; strHigh=uniq[i]; break; }
+    }
+  }
+  if (!straight && rs.includes(14)) {
+    const lo=[...rs.map(x=>x===14?1:x)].sort((a,b)=>b-a);
+    const u2=[...new Set(lo)];
+    if (u2[u2.length-1]===1&&u2.includes(2)&&u2.includes(3)&&u2.includes(4)&&u2.includes(5))
+      { straight=true; strHigh=5; }
+  }
+
+  const grp = {};
+  rs.forEach(r=>{if(!grp[rcnt[r]])grp[rcnt[r]]=[];grp[rcnt[r]].push(r);});
+  const byN = (n)=>(grp[n]||[]).sort((a,b)=>b-a);
+
+  if (flush&&straight&&strHigh===14) return {rank:9,tiebreak:[14,13,12,11,10]};
+  if (flush&&straight)               return {rank:8,tiebreak:[strHigh]};
+  if (cnts[0]===4)                   return {rank:7,tiebreak:[...byN(4),...byN(1)]};
+  if (cnts[0]===3&&cnts[1]===2)      return {rank:6,tiebreak:[...byN(3),...byN(2)]};
+  if (flush)                         return {rank:5,tiebreak:rs.slice(0,5)};
+  if (straight)                      return {rank:4,tiebreak:[strHigh]};
+  if (cnts[0]===3)                   return {rank:3,tiebreak:[...byN(3),...byN(1).slice(0,2)]};
+  if (cnts[0]===2&&cnts[1]===2)      return {rank:2,tiebreak:[...byN(2).slice(0,2),...byN(1).slice(0,1)]};
+  if (cnts[0]===2)                   return {rank:1,tiebreak:[...byN(2),...byN(1).slice(0,3)]};
+  return {rank:0,tiebreak:rs.slice(0,5)};
+}
+
+function bestHand(hole, board) {
+  const all = [...hole,...board];
+  const n = all.length;
+  let best = null;
+  // C(n,5)
+  for (let i=0;i<n-4;i++) for(let j=i+1;j<n-3;j++) for(let k=j+1;k<n-2;k++)
+    for(let l=k+1;l<n-1;l++) for(let m=l+1;m<n;m++) {
+      const h = evaluateFive([all[i],all[j],all[k],all[l],all[m]]);
+      if (!best || cmp(h,best)>0) best=h;
+    }
+  return best;
+}
+
+function cmp(a,b) {
+  if (a.rank!==b.rank) return a.rank-b.rank;
+  for(let i=0;i<Math.max(a.tiebreak.length,b.tiebreak.length);i++) {
+    const d=(a.tiebreak[i]||0)-(b.tiebreak[i]||0);
+    if(d!==0) return d;
+  }
+  return 0;
+}
+
+const HAND_NAMES=['高牌','一对','两对','三条','顺子','同花','葫芦','四条','同花顺','皇家同花顺'];
+
+// ═══════════════ 生成对手combo列表 ═══════════════
+function buildOpponentCombos() {
+  const exclSet = new Set([
+    ...heroCards.filter(Boolean).map(cardKey),
+    ...commCards.filter(Boolean).map(cardKey),
+    ...exclCards.map(cardKey)
+  ]);
+
+  const combos = [];
+  for (const key of activeRange) {
+    const pairs = keyToCardList(key);
+    for (const [c1,c2] of pairs) {
+      if (!exclSet.has(cardKey(c1)) && !exclSet.has(cardKey(c2)))
+        combos.push([c1,c2]);
+    }
+  }
+  return combos;
+}
+
+// ═══════════════ Monte Carlo ═══════════════
+function calculate() {
+  const hero = heroCards.filter(Boolean);
+  if (hero.length !== 2) { alert('请先选择您的2张手牌！'); return; }
+
+  const oppCombos = buildOpponentCombos();
+  if (oppCombos.length === 0) { alert('对手范围为空，请在矩阵中选择对手可能的手牌！'); return; }
+
+  const btn = document.getElementById('calcBtn');
+  btn.disabled = true;
+  document.getElementById('calcText').textContent = '计算中...';
+  document.getElementById('calcSpinner').style.display = 'block';
+
+  setTimeout(() => {
+    const board = commCards.filter(Boolean);
+    const needCards = 5 - board.length;
+
+    const usedSet = new Set([
+      ...hero.map(cardKey),
+      ...board.map(cardKey),
+      ...exclCards.map(cardKey)
+    ]);
+    const deck = allCards().filter(c => !usedSet.has(cardKey(c)));
+
+    const SIMS = Math.min(6000, oppCombos.length * 300);
+    let wins=0, ties=0, losses=0;
+
+    for (let i=0;i<SIMS;i++) {
+      // 随机选一手对手
+      const opp = oppCombos[Math.floor(Math.random()*oppCombos.length)];
+
+      // 过滤deck（排除对手手牌）
+      const oppSet = new Set(opp.map(cardKey));
+      const avail = deck.filter(c=>!oppSet.has(cardKey(c)));
+
+      // shuffle取needCards张
+      const run = shuffle(avail).slice(0, needCards);
+      const fullBoard = [...board,...run];
+
+      const hBest = bestHand(hero, fullBoard);
+      const oBest = bestHand(opp, fullBoard);
+      const r = cmp(hBest, oBest);
+      if (r>0) wins++;
+      else if (r===0) ties++;
+      else losses++;
+    }
+
+    const tot = wins+ties+losses;
+    const wp = (wins/tot*100).toFixed(1);
+    const tp = (ties/tot*100).toFixed(1);
+    const lp = (losses/tot*100).toFixed(1);
+    const equity = ((wins+ties*0.5)/tot*100).toFixed(1);
+
+    // 显示结果
+    document.getElementById('wrNum').textContent = equity+'%';
+    document.getElementById('barWin').style.width  = wp+'%';
+    document.getElementById('barTie').style.width  = tp+'%';
+    document.getElementById('barLose').style.width = lp+'%';
+    document.getElementById('valWin').textContent  = wp+'%';
+    document.getElementById('valTie').textContent  = tp+'%';
+    document.getElementById('valLose').textContent = lp+'%';
+
+    // 详细信息
+    const myBest = board.length>=3 ? HAND_NAMES[bestHand(hero,board).rank] : '待公共牌';
+    const boardDesc = board.length===0 ? 'Pre-flop' : board.length===3 ? 'Flop' : board.length===4 ? 'Turn' : 'River';
+    document.getElementById('eqSims').textContent    = SIMS.toLocaleString();
+    document.getElementById('eqCombos').textContent  = oppCombos.length + ' 种';
+    document.getElementById('eqMyBest').textContent  = myBest;
+    document.getElementById('eqBoard').textContent   = boardDesc;
+    document.getElementById('eqDetail').style.display = 'block';
+
+    btn.disabled = false;
+    document.getElementById('calcText').textContent = '⚡ 重新计算';
+    document.getElementById('calcSpinner').style.display = 'none';
+  }, 30);
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i=a.length-1;i>0;i--) {
+    const j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+// ═══════════════ Init ═══════════════
+buildMatrix();
+setPreset('standard');
+</script>
+</body>
+</html>
